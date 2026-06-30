@@ -1,0 +1,36 @@
+---
+# Prometheus Operator ServiceMonitor for sample-api. Selects the Service's `metrics` port
+# (9090) across the application namespaces and scrapes /metrics every 30s.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sample-api
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/part-of: aircloud-platform
+    app.kubernetes.io/managed-by: argocd
+    # Match the Prometheus `serviceMonitorSelector` (release label is operator-convention).
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - sample-api-dev
+      - sample-api-staging
+      - sample-api-prod
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sample-api
+      app.kubernetes.io/component: backend
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      scheme: http
+      # Carry the namespace as a label so alerts/SLOs can be sliced per environment.
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_namespace]
+          targetLabel: namespace
+        - sourceLabels: [__meta_kubernetes_pod_name]
+          targetLabel: pod

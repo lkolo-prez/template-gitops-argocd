@@ -1,0 +1,18 @@
+---
+# Dedicated namespace for the Argo Rollouts canary example, so it never collides with the
+# Deployment-based overlays. Same restricted Pod Security profile + workload identity as the
+# app namespaces.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sample-api-canary
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    aircloud.com.pl/environment: canary
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest
+    azure.workload.identity/use: "true"

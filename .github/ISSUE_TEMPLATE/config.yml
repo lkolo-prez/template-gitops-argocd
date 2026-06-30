@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/aircloud/template-gitops-argocd/security/advisories/new
+    about: Report security issues privately. Do NOT open a public issue. See SECURITY.md.
+  - name: Question / discussion
+    url: https://github.com/aircloud/template-gitops-argocd/discussions
+    about: Ask questions or discuss ideas in GitHub Discussions.
+  - name: Argo CD documentation
+    url: https://argo-cd.readthedocs.io/
+    about: Upstream Argo CD docs for sync behavior, health, and troubleshooting.

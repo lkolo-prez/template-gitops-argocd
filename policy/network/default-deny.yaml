@@ -1,0 +1,16 @@
+---
+# Default-deny for BOTH ingress and egress in the application namespace. Selects every Pod
+# (empty podSelector). Nothing is allowed until an explicit allow-* policy opens a path.
+# The target namespace is supplied by the Kustomize overlay's `namespace:` field.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: network
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

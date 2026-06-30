@@ -1,0 +1,97 @@
+---
+# Kyverno CLI declarative test. Run with: kyverno test policy/kyverno
+# (or `make kyverno-test`). Asserts each policy rule's expected result against the good/bad
+# fixtures in resources.yaml.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: aircloud-cluster-policies
+policies:
+  - ../require-nonroot-restricted.yaml
+  - ../disallow-latest-tag.yaml
+  - ../require-resource-limits.yaml
+  - ../require-pod-probes.yaml
+  - ../require-standard-labels.yaml
+  - ../restrict-image-registries.yaml
+resources:
+  - resources.yaml
+results:
+  # ----- require-nonroot-restricted -----
+  - policy: require-nonroot-restricted
+    rule: run-as-non-root
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: require-nonroot-restricted
+    rule: no-privilege-escalation
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: require-nonroot-restricted
+    rule: no-privilege-escalation
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+  - policy: require-nonroot-restricted
+    rule: not-privileged
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+  - policy: require-nonroot-restricted
+    rule: drop-all-capabilities
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+  - policy: require-nonroot-restricted
+    rule: read-only-root-filesystem
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+
+  # ----- disallow-latest-tag -----
+  - policy: disallow-latest-tag
+    rule: disallow-latest-tag
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: disallow-latest-tag
+    rule: disallow-latest-tag
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+
+  # ----- require-resource-limits -----
+  - policy: require-resource-limits
+    rule: require-requests-and-limits
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: require-resource-limits
+    rule: require-requests-and-limits
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+
+  # ----- require-pod-probes -----
+  - policy: require-pod-probes
+    rule: require-liveness-readiness
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: require-pod-probes
+    rule: require-liveness-readiness
+    resources: [bad-pod]
+    kind: Pod
+    result: fail
+
+  # ----- restrict-image-registries -----
+  - policy: restrict-image-registries
+    rule: allowed-registries
+    resources: [good-pod]
+    kind: Pod
+    result: pass
+  - policy: restrict-image-registries
+    rule: allowed-registries
+    resources: [bad-pod]
+    kind: Pod
+    result: fail

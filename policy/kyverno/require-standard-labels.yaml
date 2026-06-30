@@ -1,0 +1,41 @@
+---
+# Enforce the recommended Kubernetes app labels on workloads so dashboards, NetworkPolicies,
+# and cost reporting can select them consistently.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-standard-labels
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: governance
+  annotations:
+    policies.kyverno.io/title: Require Standard Labels
+    policies.kyverno.io/category: Governance
+    policies.kyverno.io/severity: low
+    policies.kyverno.io/subject: Pod, Deployment
+    policies.kyverno.io/description: >-
+      Requires app.kubernetes.io/name, app.kubernetes.io/part-of and
+      app.kubernetes.io/managed-by labels on workload controllers.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-app-labels
+      match:
+        any:
+          - resources:
+              kinds:
+                - Deployment
+                - StatefulSet
+                - DaemonSet
+                - Rollout
+      validate:
+        message: >-
+          Workloads must carry app.kubernetes.io/name, app.kubernetes.io/part-of and
+          app.kubernetes.io/managed-by labels.
+        pattern:
+          metadata:
+            labels:
+              app.kubernetes.io/name: "?*"
+              app.kubernetes.io/part-of: "?*"
+              app.kubernetes.io/managed-by: "?*"

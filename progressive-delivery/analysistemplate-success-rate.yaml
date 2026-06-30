@@ -1,0 +1,43 @@
+---
+# Argo Rollouts AnalysisTemplate: queries Prometheus for the sample-api request success rate
+# during a canary step. If the measured ratio drops below the threshold, the analysis fails
+# and the Rollout aborts (automatic rollback to the stable version).
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: sample-api-success-rate
+  labels:
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/part-of: aircloud-platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  args:
+    - name: service-name
+      value: sample-api
+    - name: namespace
+  metrics:
+    - name: success-rate
+      # Sample every 60s; require 3 measurements; allow 1 inconclusive/failed before abort.
+      interval: 60s
+      count: 5
+      successCondition: result[0] >= 0.99
+      failureCondition: result[0] < 0.95
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://prometheus-operated.monitoring.svc.cluster.local:9090
+          query: |
+            sum(
+              rate(http_requests_total{
+                job="{{args.service-name}}",
+                namespace="{{args.namespace}}",
+                code!~"5.."
+              }[2m])
+            )
+            /
+            sum(
+              rate(http_requests_total{
+                job="{{args.service-name}}",
+                namespace="{{args.namespace}}"
+              }[2m])
+            )

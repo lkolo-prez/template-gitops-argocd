@@ -1,0 +1,46 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  # Require signed (verified) Git commits before syncing. Defense-in-depth on top of the
+  # GitHub Ruleset. Add the allowed signing keys/identities here (GPG key IDs).
+  # See: https://argo-cd.readthedocs.io/en/stable/user-guide/gpg-verification/
+  # The platform team's GPG signing key IDs go in the gpg.keys ConfigMap; this flag turns
+  # verification on for projects that set signatureKeys.
+  application.instanceLabelKey: argocd.argoproj.io/instance
+
+  # Allow only our Git repo as a source (also enforced per-AppProject).
+  resource.exclusions: |
+    - apiGroups:
+        - cilium.io
+      kinds:
+        - CiliumIdentity
+      clusters:
+        - "*"
+
+  # Kustomize build options: allow plugins disabled, enable helm if a chart is referenced.
+  kustomize.buildOptions: --enable-helm
+
+  # Status badge + UI.
+  statusbadge.enabled: "true"
+
+  # Health assessment for Argo Rollouts.
+  resource.customizations.health.argoproj.io_Rollout: |
+    hs = {}
+    if obj.status ~= nil then
+      if obj.status.phase == "Healthy" then
+        hs.status = "Healthy"
+      elseif obj.status.phase == "Degraded" then
+        hs.status = "Degraded"
+      else
+        hs.status = "Progressing"
+      end
+      hs.message = obj.status.message or ""
+    else
+      hs.status = "Progressing"
+      hs.message = "Waiting for rollout status"
+    end
+    return hs

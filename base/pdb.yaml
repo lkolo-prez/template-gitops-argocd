@@ -1,0 +1,17 @@
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sample-api
+  labels:
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/component: backend
+spec:
+  # Keep at least one Pod available during voluntary disruptions (node drains, upgrades).
+  # Overlays with higher replica counts tighten this to a percentage.
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sample-api
+      app.kubernetes.io/component: backend
+  unhealthyPodEvictionPolicy: AlwaysAllow

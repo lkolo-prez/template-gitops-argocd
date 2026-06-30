@@ -1,0 +1,48 @@
+# Rendered Kustomize output (never commit; CI re-renders)
+/dist/
+/rendered/
+*.rendered.yaml
+
+# Secrets — NEVER commit plaintext or decrypted material
+*.dec
+*.dec.yaml
+*.plain.yaml
+*.key
+*.pem
+*.pfx
+*.p12
+age.key
+*.agekey
+.sops.decrypted*
+secrets/*.decrypted.yaml
+
+# Local kube/argocd state
+kubeconfig
+*.kubeconfig
+.kube/
+argocd-*.log
+
+# Tooling caches
+.cache/
+.task/
+.trivycache/
+.conftest/
+.kyverno-cache/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+*.iml
+
+# Node (only used by some hooks/tooling)
+node_modules/
+
+# Test / scan outputs
+sbom.cdx.json
+trivy-results.sarif
+*.sarif
+coverage/
+report.json

@@ -1,0 +1,35 @@
+---
+# Argo Rollouts canary example for sample-api: Namespace, ServiceAccount, AnalysisTemplate and
+# the Rollout itself. Self-contained in the sample-api-canary namespace so it never conflicts
+# with the Deployment-based dev/staging/prod overlays. Requires the Argo Rollouts controller
+# to be installed in the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: progressive-delivery
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  # infra project: allows the namespace `*` destination and Namespace creation that the
+  # platform project intentionally forbids for app workloads.
+  project: infra
+  source:
+    repoURL: https://github.com/aircloud/template-gitops-argocd.git
+    targetRevision: main
+    path: progressive-delivery
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-api-canary
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

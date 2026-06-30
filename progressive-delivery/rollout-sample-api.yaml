@@ -1,0 +1,129 @@
+---
+# Argo Rollouts canary deployment for sample-api. This is the progressive-delivery variant
+# of base/deployment.yaml: identical hardened pod spec, but rolled out gradually with an
+# automated Prometheus success-rate gate between weight steps.
+#
+# NOTE: A Rollout REPLACES the Deployment for this workload - do not run both for the same
+# Pods. This manifest is delivered as its own example Application (see
+# apps/progressive-delivery-application.yaml) into a dedicated namespace, so it never collides
+# with the Deployment-based overlays.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: sample-api
+  namespace: sample-api-canary
+  labels:
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/part-of: aircloud-platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  replicas: 4
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sample-api
+      app.kubernetes.io/component: backend
+  strategy:
+    canary:
+      # Use the metrics ports/services for shifting traffic in a real mesh; the steps below
+      # demonstrate weight progression with an automated analysis gate.
+      maxSurge: "25%"
+      maxUnavailable: 0
+      analysis:
+        # Run the success-rate analysis in the background for the whole rollout.
+        templates:
+          - templateName: sample-api-success-rate
+        args:
+          - name: namespace
+            value: sample-api-canary
+      steps:
+        - setWeight: 20
+        - pause:
+            duration: 2m
+        - setWeight: 40
+        - pause:
+            duration: 2m
+        # Inline analysis gate: block promotion past 40% until success-rate passes.
+        - analysis:
+            templates:
+              - templateName: sample-api-success-rate
+            args:
+              - name: namespace
+                value: sample-api-canary
+        - setWeight: 60
+        - pause:
+            duration: 2m
+        - setWeight: 80
+        - pause:
+            duration: 2m
+        # Final manual gate before 100% (open-ended pause; promote via `kubectl argo rollouts`).
+        - pause: {}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sample-api
+        app.kubernetes.io/component: backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: sample-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: sample-api
+          image: ghcr.io/aircloud/sample-api@sha256:cccc3333cccc3333cccc3333cccc3333cccc3333cccc3333cccc3333cccc3333
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz/live
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz/ready
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

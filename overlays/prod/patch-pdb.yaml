@@ -1,0 +1,8 @@
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sample-api
+spec:
+  # In prod keep a majority available during voluntary disruptions.
+  minAvailable: "60%"

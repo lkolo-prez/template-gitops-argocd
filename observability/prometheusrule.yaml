@@ -1,0 +1,90 @@
+---
+# Prometheus alerting + recording rules for sample-api. Assumes RED-style HTTP metrics named
+# http_requests_total{code,...} and http_request_duration_seconds_bucket{...} exported on the
+# metrics port. Adjust metric names to match the application.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sample-api
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/part-of: aircloud-platform
+    app.kubernetes.io/managed-by: argocd
+    release: kube-prometheus-stack
+spec:
+  groups:
+    # ----- SLO recording rules -----
+    - name: sample-api.slo.recording
+      interval: 30s
+      rules:
+        # Per-namespace request success ratio over 5m (1 == 100% success).
+        - record: job:sample_api_request_success_ratio:rate5m
+          expr: |
+            sum by (namespace) (
+              rate(http_requests_total{job="sample-api", code!~"5.."}[5m])
+            )
+            /
+            sum by (namespace) (
+              rate(http_requests_total{job="sample-api"}[5m])
+            )
+        # 30-day error budget burn helper: error ratio over 1h.
+        - record: job:sample_api_request_error_ratio:rate1h
+          expr: |
+            1 - (
+              sum by (namespace) (
+                rate(http_requests_total{job="sample-api", code!~"5.."}[1h])
+              )
+              /
+              sum by (namespace) (
+                rate(http_requests_total{job="sample-api"}[1h])
+              )
+            )
+
+    # ----- Alerting rules -----
+    - name: sample-api.alerts
+      rules:
+        - alert: SampleApiHighErrorRate
+          expr: |
+            (1 - job:sample_api_request_success_ratio:rate5m) > 0.05
+          for: 10m
+          labels:
+            severity: critical
+            service: sample-api
+          annotations:
+            summary: "sample-api 5xx error rate above 5% ({{ $labels.namespace }})"
+            description: >-
+              More than 5% of requests to sample-api in namespace {{ $labels.namespace }}
+              returned 5xx over the last 5 minutes.
+            runbook_url: https://github.com/aircloud/template-gitops-argocd/blob/main/docs/runbooks/sync-failure.md
+
+        - alert: SampleApiHighLatencyP99
+          expr: |
+            histogram_quantile(
+              0.99,
+              sum by (namespace, le) (
+                rate(http_request_duration_seconds_bucket{job="sample-api"}[5m])
+              )
+            ) > 1
+          for: 10m
+          labels:
+            severity: warning
+            service: sample-api
+          annotations:
+            summary: "sample-api p99 latency above 1s ({{ $labels.namespace }})"
+            description: >-
+              The 99th-percentile request latency for sample-api in {{ $labels.namespace }}
+              has exceeded 1 second for 10 minutes.
+
+        - alert: SampleApiAbsent
+          expr: |
+            absent(up{job="sample-api"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            service: sample-api
+          annotations:
+            summary: "sample-api targets are down or not being scraped"
+            description: >-
+              Prometheus has no healthy sample-api targets for 5 minutes. Check the
+              Deployment/Rollout, the Service, and the ServiceMonitor selector.

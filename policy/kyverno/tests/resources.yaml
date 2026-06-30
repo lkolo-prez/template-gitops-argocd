@@ -1,0 +1,62 @@
+---
+# A compliant Pod: ghcr.io/aircloud image pinned by digest, fully hardened, with probes and
+# resource requests+limits. Every policy should PASS against this.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: good-pod
+  labels:
+    app.kubernetes.io/name: sample-api
+    app.kubernetes.io/part-of: aircloud-platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: app
+      image: ghcr.io/aircloud/sample-api@sha256:aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111aaaa1111
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        privileged: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 250m
+          memory: 256Mi
+      livenessProbe:
+        httpGet:
+          path: /healthz/live
+          port: 8080
+      readinessProbe:
+        httpGet:
+          path: /healthz/ready
+          port: 8080
+---
+# A non-compliant Pod: foreign registry, :latest tag, privileged, root, no probes/limits.
+# Every policy should FAIL (rejected at admission) against this.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bad-pod
+  labels:
+    app.kubernetes.io/name: rogue
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/nginx:latest
+      securityContext:
+        allowPrivilegeEscalation: true
+        privileged: true
+        readOnlyRootFilesystem: false

@@ -1,0 +1,27 @@
+---
+# Allow ingress to the sample-api Pods from the ingress-nginx controller only, on the HTTP
+# container port (8080). All other ingress remains denied by default-deny-all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-ingress-controller
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: sample-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080

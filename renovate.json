@@ -1,0 +1,79 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":semanticCommitScopeDisabled",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests",
+    "security:openssf-scorecard"
+  ],
+  "timezone": "Europe/Warsaw",
+  "schedule": ["after 5am and before 8am every weekday"],
+  "labels": ["dependencies", "renovate"],
+  "prConcurrentLimit": 8,
+  "prHourlyLimit": 4,
+  "rebaseWhen": "behind-base-branch",
+  "commitMessagePrefix": "chore(deps): ",
+  "kubernetes": {
+    "managers": ["kustomize", "kubernetes"],
+    "fileMatch": [
+      "(^|/)kustomization\\.ya?ml$",
+      "(^|/)apps/.+\\.ya?ml$",
+      "(^|/)base/.+\\.ya?ml$",
+      "(^|/)overlays/.+\\.ya?ml$",
+      "(^|/)bootstrap/.+\\.ya?ml$",
+      "(^|/)progressive-delivery/.+\\.ya?ml$"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Group and auto-merge digest-only bumps for our own service images.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/aircloud/sample-api"],
+      "matchUpdateTypes": ["digest"],
+      "groupName": "sample-api image digest",
+      "automerge": false,
+      "commitMessageTopic": "{{depName}} digest"
+    },
+    {
+      "description": "Pin all container images by digest and never allow mutable tags.",
+      "matchDatasources": ["docker"],
+      "pinDigests": true
+    },
+    {
+      "description": "GitHub Actions: always pin to digest, group minor/patch.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true,
+      "groupName": "github actions",
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "description": "Argo CD / Argo Rollouts / Kyverno / ESO / Prometheus Operator infra images: separate PRs, no automerge.",
+      "matchPackageNames": [
+        "/argoproj//",
+        "/kyverno//",
+        "/external-secrets//",
+        "/prometheus//"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": "3 days"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Bump pinned CLI tool versions in scripts/install-tools.sh.",
+      "fileMatch": ["^scripts/install-tools\\.sh$"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*\\w+_VERSION=\"(?<currentValue>.*?)\""
+      ]
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  },
+  "osvVulnerabilityAlerts": true
+}

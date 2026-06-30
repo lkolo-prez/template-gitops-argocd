@@ -1,0 +1,24 @@
+# gitleaks configuration.
+# Extends the default ruleset; adds allowlist entries for known non-secret patterns in a
+# GitOps repo (image digests, age recipient public keys, example placeholders).
+title = "template-gitops-argocd gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Global allowlist for GitOps manifests"
+paths = [
+  '''dist/''',
+  '''.*\.rendered\.yaml$''',
+]
+regexes = [
+  # Image digests are public content, not secrets.
+  '''@sha256:[a-f0-9]{64}''',
+  # age recipient (public key) is safe to commit; only the private key is sensitive.
+  '''age1[0-9a-z]{58}''',
+  # Documented example/placeholder values.
+  '''REPLACE_ME''',
+  '''<your-[a-z-]+>''',
+  '''example\.com''',
+]

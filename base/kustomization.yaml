@@ -1,0 +1,43 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Base for the sample service. Environment-specific values (replicas, resources, image
+# digest, ingress host) live in overlays/, never here.
+
+commonLabels:
+  app.kubernetes.io/name: sample-api
+  app.kubernetes.io/part-of: aircloud-platform
+  app.kubernetes.io/managed-by: argocd
+
+labels:
+  - pairs:
+      app.kubernetes.io/component: backend
+    includeSelectors: false
+
+resources:
+  - deployment.yaml
+  - service.yaml
+  - serviceaccount.yaml
+  - ingress.yaml
+  - pdb.yaml
+  - hpa.yaml
+
+# Images are intentionally NOT set here; each overlay pins its own digest so that
+# environments can be promoted independently. The placeholder below is overridden.
+images:
+  - name: ghcr.io/aircloud/sample-api
+    # Overridden per overlay with a real @sha256 digest.
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+configMapGenerator:
+  - name: sample-api-config
+    literals:
+      - APP_LOG_FORMAT=json
+      - APP_PORT=8080
+      - APP_METRICS_PORT=9090
+
+generatorOptions:
+  disableNameSuffixHash: false
+  labels:
+    app.kubernetes.io/name: sample-api

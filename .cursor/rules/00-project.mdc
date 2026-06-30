@@ -1,0 +1,44 @@
+---
+description: Project-wide rules for the template-gitops-argocd repository
+globs:
+  - "**/*.yaml"
+  - "**/*.yml"
+  - "**/*.md"
+alwaysApply: true
+---
+
+# template-gitops-argocd — Cursor project rules
+
+This repository is the **GitOps source of truth** for an Azure AKS cluster reconciled by
+**Argo CD** (app-of-apps) using **Kustomize** overlays. It contains only declarative
+Kubernetes manifests, Kyverno policies, NetworkPolicies, External Secrets wiring,
+observability rules, and CI — **no application source code**. A merge to `main` changes a
+live cluster.
+
+## Non-negotiable rules
+
+- **Images by digest only:** `ghcr.io/aircloud/<svc>@sha256:<64-hex>`. No mutable tags, no
+  `:latest`. Kyverno and `make test` reject violations.
+- **Hardened Pod securityContext** must be preserved on every workload: `runAsNonRoot`,
+  non-zero UID/GID, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`,
+  `capabilities.drop: [ALL]`, `seccompProfile.type: RuntimeDefault`, plus resource
+  requests **and** limits.
+- **No plaintext secrets.** Use `ExternalSecret` (see `secrets/`).
+- **Namespaces are PSA `restricted`** and ship a default-deny NetworkPolicy.
+- **Pin GitHub Actions** to a 40-hex SHA with a `# vX.Y.Z` comment.
+- Edit **overlays**, not `base/`, for environment-specific values.
+
+## Commands
+
+- `make build` — kustomize build of every overlay
+- `make test` — kubeconform + kyverno test + conftest
+- `make lint` — yamllint
+- `make security` — gitleaks + trivy config + kyverno lint
+
+Run `make build test lint` before committing. Use Conventional Commits; sign commits; open
+a PR (never push to `main`).
+
+## Consistency
+
+When changing the rules above, also update `CLAUDE.md`, `AGENTS.md`, and
+`.github/copilot-instructions.md`.

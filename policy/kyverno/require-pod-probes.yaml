@@ -1,0 +1,35 @@
+---
+# Require liveness and readiness probes so Kubernetes can detect and recover from unhealthy
+# Pods and route traffic only to ready endpoints. Startup probes are recommended but not
+# mandated (slow-start workloads opt in).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-pod-probes
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: reliability
+  annotations:
+    policies.kyverno.io/title: Require Liveness and Readiness Probes
+    policies.kyverno.io/category: Reliability
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Requires that every container defines both a livenessProbe and a readinessProbe.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-liveness-readiness
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Every container must define both livenessProbe and readinessProbe."
+        foreach:
+          - list: "request.object.spec.containers"
+            pattern:
+              livenessProbe: "?*"
+              readinessProbe: "?*"

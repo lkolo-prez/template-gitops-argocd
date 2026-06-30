@@ -1,0 +1,135 @@
+---
+# Enforce the core of the Pod Security "restricted" profile at admission, independent of the
+# namespace PSA labels (defence in depth). Every container/initContainer/ephemeralContainer
+# must run unprivileged, non-root, with a read-only root filesystem, all capabilities
+# dropped, no privilege escalation, and the RuntimeDefault seccomp profile.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-nonroot-restricted
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: pod-security
+  annotations:
+    policies.kyverno.io/title: Require Non-Root Restricted Pods
+    policies.kyverno.io/category: Pod Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Enforces runAsNonRoot, drops ALL capabilities, forbids privilege escalation and
+      privileged mode, requires readOnlyRootFilesystem and the RuntimeDefault seccomp profile.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: run-as-non-root
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: >-
+          Pods must set runAsNonRoot: true at the pod or container level.
+        pattern:
+          spec:
+            =(securityContext):
+              =(runAsNonRoot): "true"
+            containers:
+              - =(securityContext):
+                  =(runAsNonRoot): "true"
+
+    - name: no-privilege-escalation
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "allowPrivilegeEscalation must be set to false."
+        foreach:
+          - list: "request.object.spec.containers"
+            pattern:
+              securityContext:
+                allowPrivilegeEscalation: "false"
+          - list: "request.object.spec.[initContainers][]"
+            pattern:
+              securityContext:
+                allowPrivilegeEscalation: "false"
+          - list: "request.object.spec.[ephemeralContainers][]"
+            pattern:
+              securityContext:
+                allowPrivilegeEscalation: "false"
+
+    - name: not-privileged
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Privileged containers are not allowed."
+        foreach:
+          - list: "request.object.spec.containers"
+            pattern:
+              securityContext:
+                =(privileged): "false"
+          - list: "request.object.spec.[initContainers][]"
+            pattern:
+              securityContext:
+                =(privileged): "false"
+
+    - name: drop-all-capabilities
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Containers must drop ALL capabilities."
+        foreach:
+          - list: "request.object.spec.containers"
+            pattern:
+              securityContext:
+                capabilities:
+                  drop:
+                    - ALL
+          - list: "request.object.spec.[initContainers][]"
+            pattern:
+              securityContext:
+                capabilities:
+                  drop:
+                    - ALL
+
+    - name: read-only-root-filesystem
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "readOnlyRootFilesystem must be true."
+        foreach:
+          - list: "request.object.spec.containers"
+            pattern:
+              securityContext:
+                readOnlyRootFilesystem: "true"
+
+    - name: require-seccomp-runtime-default
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "The RuntimeDefault seccomp profile is required (pod or container level)."
+        anyPattern:
+          - spec:
+              securityContext:
+                seccompProfile:
+                  type: RuntimeDefault
+          - spec:
+              containers:
+                - securityContext:
+                    seccompProfile:
+                      type: RuntimeDefault

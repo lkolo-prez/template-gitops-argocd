@@ -1,0 +1,54 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: sample-api-staging
+
+commonAnnotations:
+  aircloud.com.pl/environment: staging
+
+labels:
+  - pairs:
+      app.kubernetes.io/instance: sample-api-staging
+      aircloud.com.pl/environment: staging
+    includeSelectors: false
+
+resources:
+  - ../../base
+  - namespace.yaml
+  # Per-namespace NetworkPolicies (default-deny + DNS + ingress + app egress).
+  - ../../policy/network
+
+images:
+  - name: ghcr.io/aircloud/sample-api
+    newName: ghcr.io/aircloud/sample-api
+    digest: sha256:bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222bbbb2222
+
+replicas:
+  - name: sample-api
+    count: 2
+
+patches:
+  - path: patch-deployment.yaml
+    target:
+      kind: Deployment
+      name: sample-api
+  - path: patch-ingress.yaml
+    target:
+      kind: Ingress
+      name: sample-api
+  - path: patch-hpa.yaml
+    target:
+      kind: HorizontalPodAutoscaler
+      name: sample-api
+  - path: patch-serviceaccount.yaml
+    target:
+      kind: ServiceAccount
+      name: sample-api
+
+configMapGenerator:
+  - name: sample-api-config
+    behavior: merge
+    literals:
+      - APP_LOG_LEVEL=info
+      - APP_ENV=staging

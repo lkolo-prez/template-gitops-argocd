@@ -1,0 +1,37 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: infra
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: >-
+    Cluster-scoped platform infrastructure managed from this repo: Kyverno policies,
+    NetworkPolicies, namespace definitions, External Secrets stores, and observability
+    rules. Higher privilege than the platform project, so it is owned by security + platform.
+  sourceRepos:
+    - https://github.com/aircloud/template-gitops-argocd.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  # Infra MAY create a constrained set of cluster-scoped resources.
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: kyverno.io
+      kind: ClusterPolicy
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  signatureKeys:
+    - keyID: 0123456789ABCDEF

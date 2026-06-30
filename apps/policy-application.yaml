@@ -1,0 +1,30 @@
+---
+# Cluster-wide Kyverno policies. Synced first (negative sync-wave) so admission controls
+# are in place before workloads are created.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cluster-policies
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: infra
+  source:
+    repoURL: https://github.com/aircloud/template-gitops-argocd.git
+    targetRevision: main
+    path: policy/kyverno
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

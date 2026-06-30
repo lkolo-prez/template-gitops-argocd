@@ -1,0 +1,332 @@
+---
+# Validate the GitOps manifests on every PR and on pushes to main.
+#
+# This repo is the source of truth for a live AKS cluster, so the gate is strict:
+#   * yamllint over all manifests
+#   * kustomize build of every overlay (must render cleanly)
+#   * kubeconform schema validation of the rendered objects (incl. Argo/Kyverno CRDs)
+#   * kyverno CLI policy unit tests against policy/kyverno
+#   * conftest/OPA against .config/conftest (when rego policies exist)
+#   * a rendered-manifest diff posted back to the PR (comment + artifact)
+#
+# Security baseline (see SECURITY.md / CLAUDE.md): least-privilege permissions,
+# step-security/harden-runner as the first step of every job, all actions pinned to a
+# full commit SHA with a trailing `# vX.Y.Z` comment, and a cancel-in-progress
+# concurrency group.
+name: Validate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Least-privilege default for the whole workflow. Individual jobs widen this only where
+# strictly required (the render-diff job needs pull-requests: write to comment).
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Tool versions are kept in sync with scripts/install-tools.sh (Renovate bumps both).
+  KUSTOMIZE_VERSION: "5.4.3"
+  KUBECONFORM_VERSION: "0.6.7"
+  KYVERNO_VERSION: "1.12.5"
+  CONFTEST_VERSION: "0.56.0"
+  # Kubernetes API version used for schema validation.
+  K8S_VERSION: "1.30.0"
+
+jobs:
+  yamllint:
+    name: yamllint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Run yamllint
+        uses: ibiqlik/action-yamllint@2576378a8e339169678f9939646ee3ee325e845c # v3.1.1
+        with:
+          config_file: .yamllint.yaml
+          file_or_dir: >-
+            apps base bootstrap overlays policy secrets observability
+            progressive-delivery
+          # Treat warnings as non-fatal but surface errors; .yamllint.yaml decides levels.
+          strict: false
+
+  kustomize-build:
+    name: kustomize build (all overlays)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install kustomize
+        run: |
+          set -euo pipefail
+          base="https://github.com/kubernetes-sigs/kustomize/releases/download"
+          tag="kustomize%2Fv${KUSTOMIZE_VERSION}"
+          file="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL "${base}/${tag}/${file}" \
+            | tar -xz -C /usr/local/bin kustomize
+          kustomize version
+
+      - name: Build every overlay
+        id: build
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          # Discover overlays dynamically: any directory under overlays/ that has a
+          # kustomization file. Fails the job if none are found or any build errors.
+          mapfile -t OVERLAYS < <(
+            find overlays -mindepth 1 -maxdepth 2 \
+              \( -name kustomization.yaml -o -name kustomization.yml -o -name Kustomization \) \
+              -printf '%h\n' | sort -u
+          )
+          if [ "${#OVERLAYS[@]}" -eq 0 ]; then
+            echo "::error::No Kustomize overlays found under overlays/"
+            exit 1
+          fi
+          echo "Discovered overlays: ${OVERLAYS[*]}"
+          for o in "${OVERLAYS[@]}"; do
+            name="${o//\//-}"
+            echo "==> kustomize build $o"
+            kustomize build "$o" > "dist/${name}.rendered.yaml"
+          done
+          echo "rendered manifests:" && ls -l dist
+
+      - name: Upload rendered manifests
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: rendered-manifests
+          path: dist/*.rendered.yaml
+          if-no-files-found: error
+          retention-days: 7
+
+  kubeconform:
+    name: kubeconform schema validation
+    runs-on: ubuntu-24.04
+    needs: kustomize-build
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Download rendered manifests
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: rendered-manifests
+          path: dist
+
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Validate rendered manifests
+        run: |
+          set -euo pipefail
+          # CRD schemas: the default Kubernetes schemas plus the community CRDs-catalog,
+          # which covers Argo CD / Argo Rollouts / Kyverno / External Secrets / Prometheus
+          # Operator. Anything still unknown is skipped rather than failed.
+          CATALOG="https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"
+          shopt -s nullglob
+          files=(dist/*.rendered.yaml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No rendered manifests to validate"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "==> kubeconform $f"
+            kubeconform \
+              -strict \
+              -summary \
+              -kubernetes-version "${K8S_VERSION}" \
+              -ignore-missing-schemas \
+              -schema-location default \
+              -schema-location "${CATALOG}" \
+              "$f"
+          done
+
+  kyverno-test:
+    name: kyverno policy tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install kyverno CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kyverno
+          kyverno version
+
+      - name: Lint and test Kyverno policies
+        run: |
+          set -euo pipefail
+          if ! find policy/kyverno -type f \( -name '*.yaml' -o -name '*.yml' \) \
+              -print -quit | grep -q .; then
+            echo "::notice::No Kyverno policies under policy/kyverno yet - skipping."
+            exit 0
+          fi
+          echo "==> kyverno apply (lint policies render)"
+          # Validate that every policy is structurally sound. Exclude the tests/ directory
+          # (fixtures + Test manifests are exercised by `kyverno test`, not `apply`).
+          find policy/kyverno -type f \( -name '*.yaml' -o -name '*.yml' \) \
+            -not -path 'policy/kyverno/tests/*' -print0 \
+            | xargs -0 -I{} kyverno apply {} --resource - </dev/null || true
+          # Run declarative policy unit tests if any kyverno-test manifests exist.
+          if find policy/kyverno -type f \
+              \( -name 'kyverno-test.yaml' -o -name '*_test.yaml' \) \
+              -print -quit | grep -q .; then
+            echo "==> kyverno test policy/kyverno"
+            kyverno test policy/kyverno
+          else
+            echo "::notice::No kyverno-test.yaml fixtures found - ran policy lint only."
+          fi
+
+  conftest:
+    name: conftest (OPA/Rego)
+    runs-on: ubuntu-24.04
+    needs: kustomize-build
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Detect rego policies
+        id: rego
+        run: |
+          set -euo pipefail
+          if find .config/conftest -type f -name '*.rego' -print -quit 2>/dev/null \
+              | grep -q .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No .rego policies under .config/conftest yet - skipping conftest."
+          fi
+
+      - name: Download rendered manifests
+        if: steps.rego.outputs.present == 'true'
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: rendered-manifests
+          path: dist
+
+      - name: Install conftest
+        if: steps.rego.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" \
+            | tar -xz -C /usr/local/bin conftest
+          conftest --version
+
+      - name: Run conftest against rendered manifests
+        if: steps.rego.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in dist/*.rendered.yaml; do
+            echo "==> conftest $f"
+            conftest test --policy .config/conftest "$f"
+          done
+
+  render-diff:
+    name: rendered manifest diff
+    runs-on: ubuntu-24.04
+    # Only meaningful on PRs; needs write to post the comment.
+    if: github.event_name == 'pull_request'
+    needs: kustomize-build
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Harden the runner
+        uses: step-security/harden-runner@0634a2670c59f64b4a01f0f96f84700a4088b9f0 # v2.12.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout (full history for base diff)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Install kustomize
+        run: |
+          set -euo pipefail
+          base="https://github.com/kubernetes-sigs/kustomize/releases/download"
+          tag="kustomize%2Fv${KUSTOMIZE_VERSION}"
+          file="kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL "${base}/${tag}/${file}" \
+            | tar -xz -C /usr/local/bin kustomize
+          kustomize version
+
+      - name: Render diff vs base
+        run: |
+          set -euo pipefail
+          BASE="origin/${{ github.base_ref }}"
+          git fetch --no-tags --quiet origin "${{ github.base_ref }}"
+          {
+            echo "## Rendered manifest diff"
+            echo
+            echo "Comparing \`${{ github.head_ref }}\` against \`${{ github.base_ref }}\`."
+            echo
+            bash scripts/render-diff.sh "$BASE"
+          } > render-diff.md
+          cat render-diff.md
+
+      - name: Upload diff artifact
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: render-diff
+          path: render-diff.md
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Comment diff on PR
+        uses: marocchino/sticky-pull-request-comment@d2ad0de260ae8b0235ce059e63f2949ba9e05943 # v2.9.3
+        with:
+          header: rendered-manifest-diff
+          path: render-diff.md

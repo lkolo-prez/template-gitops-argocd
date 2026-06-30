@@ -1,0 +1,12 @@
+---
+# NetworkPolicy bundle for an application namespace. Referenced by each overlay so the
+# policies inherit that overlay's `namespace:`. Order is irrelevant (all are additive on top
+# of the default-deny baseline).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - default-deny.yaml
+  - allow-dns.yaml
+  - allow-from-ingress-controller.yaml
+  - allow-sample-api-egress.yaml

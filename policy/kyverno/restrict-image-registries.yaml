@@ -1,0 +1,41 @@
+---
+# Only images from the organisation registry (ghcr.io/aircloud) may run. Blocks Docker Hub,
+# quay.io, public mirrors, and any typo-squatted registry. Combined with
+# verify-image-signatures, this enforces a closed, signed supply chain.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: supply-chain
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Restricts container images to the ghcr.io/aircloud/ registry path. Any other source is
+      rejected at admission.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: allowed-registries
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Images must come from ghcr.io/aircloud/."
+        foreach:
+          - list: "request.object.spec.containers"
+            pattern:
+              image: "ghcr.io/aircloud/*"
+          - list: "request.object.spec.[initContainers][]"
+            pattern:
+              image: "ghcr.io/aircloud/*"
+          - list: "request.object.spec.[ephemeralContainers][]"
+            pattern:
+              image: "ghcr.io/aircloud/*"

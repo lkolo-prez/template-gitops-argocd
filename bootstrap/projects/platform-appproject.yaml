@@ -1,0 +1,49 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: >-
+    Application workloads (sample-api and friends) across dev/staging/prod. Locked to this
+    Git repo as the only allowed source and to the app namespaces as destinations.
+  # Only THIS repository may be a source. No arbitrary repos.
+  sourceRepos:
+    - https://github.com/aircloud/template-gitops-argocd.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: sample-api-dev
+    - server: https://kubernetes.default.svc
+      namespace: sample-api-staging
+    - server: https://kubernetes.default.svc
+      namespace: sample-api-prod
+  # Workloads must not create cluster-scoped resources.
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  # Require commits to be signed with one of these GPG keys before sync.
+  # Replace with your platform team's key IDs (run `argocd gpg add`).
+  signatureKeys:
+    - keyID: 0123456789ABCDEF
+  roles:
+    - name: ci-readonly
+      description: Read-only token for CI render-diff / drift checks.
+      policies:
+        - p, proj:platform:ci-readonly, applications, get, platform/*, allow
+  syncWindows:
+    - kind: deny
+      schedule: "0 0 * * 6,0"
+      duration: 48h
+      applications:
+        - sample-api-prod
+      namespaces:
+        - sample-api-prod
+      manualSync: true
+      timeZone: Europe/Warsaw
+      # Freeze automatic prod syncs over the weekend; manual sync still allowed.

@@ -1,0 +1,47 @@
+---
+# Forbid mutable image references. Images must be pinned by digest (preferred) or at least
+# carry an explicit, non-":latest" tag. GitOps promotion relies on immutable digests.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-latest-tag
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: supply-chain
+  annotations:
+    policies.kyverno.io/title: Disallow Latest Tag
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Rejects images with the ":latest" tag or with no tag/digest at all. Combined with
+      restrict-image-registries, this guarantees deterministic, promotable deployments.
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-image-tag
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "An image tag or digest is required; bare image names are not allowed."
+        pattern:
+          spec:
+            containers:
+              - image: "*:*"
+
+    - name: disallow-latest-tag
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: "Using the ':latest' tag is not allowed; pin by digest."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"

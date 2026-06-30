@@ -1,0 +1,26 @@
+{
+  "recommendations": [
+    "redhat.vscode-yaml",
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "tim-koehler.helm-intellisense",
+    "ms-azuretools.vscode-docker",
+    "editorconfig.editorconfig",
+    "esbenp.prettier-vscode",
+    "fcrespo82.markdown-table-formatter",
+    "yzhang.markdown-all-in-one",
+    "github.vscode-github-actions",
+    "github.copilot",
+    "github.copilot-chat",
+    "anthropic.claude-code",
+    "tomoki1207.pdf",
+    "exiasr.hadolint",
+    "timonwong.shellcheck",
+    "ms-vscode.makefile-tools",
+    "signageos.signageos-vscode-sops",
+    "pomdtr.excalidraw-editor",
+    "bierner.markdown-mermaid"
+  ],
+  "unwantedRecommendations": [
+    "ms-kubernetes-tools.kind-vscode"
+  ]
+}

@@ -1,0 +1,24 @@
+# Normalize line endings
+* text=auto eol=lf
+
+# Explicit text types
+*.yaml      text eol=lf
+*.yml       text eol=lf
+*.json      text eol=lf
+*.md        text eol=lf
+*.sh        text eol=lf
+Makefile    text eol=lf
+*.mdc       text eol=lf
+
+# Treat rendered/lock artifacts as generated in diffs
+*.rendered.yaml linguist-generated=true
+sbom.cdx.json   linguist-generated=true
+
+# Binary
+*.png       binary
+*.jpg       binary
+*.gz        binary
+*.tgz       binary
+
+# Mark vendored helm charts (if any) as vendored
+charts/**    linguist-vendored=true

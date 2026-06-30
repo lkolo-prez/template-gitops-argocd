@@ -1,0 +1,40 @@
+---
+# Application-specific egress allowances for sample-api on top of default-deny + allow-dns:
+#   * scrape: allow Prometheus (monitoring namespace) to reach the metrics port (9090).
+#   * https: allow outbound HTTPS to off-cluster dependencies (Azure Key Vault, GHCR,
+#     external APIs). Restricted to 443; tighten with CIDRs once endpoints are known.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-sample-api-egress
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+    policy.aircloud.com.pl/category: network
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: sample-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow the Prometheus server to scrape the metrics endpoint.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+  egress:
+    # Outbound HTTPS to external dependencies (Key Vault, registry, partner APIs).
+    # Excludes link-local and cluster-internal ranges; replace with explicit CIDRs in prod.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16
+              - 10.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 443

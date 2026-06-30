@@ -1,0 +1,38 @@
+---
+# yamllint configuration for Kubernetes / Kustomize manifests.
+extends: default
+
+yaml-files:
+  - "*.yaml"
+  - "*.yml"
+
+ignore: |
+  /dist/
+  /rendered/
+  node_modules/
+  .git/
+
+rules:
+  line-length:
+    max: 160
+    level: warning
+    allow-non-breakable-words: true
+    allow-non-breakable-inline-mappings: true
+  document-start:
+    present: true
+  indentation:
+    spaces: 2
+    indent-sequences: true
+    check-multi-line-strings: false
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: disable
+  truthy:
+    # Kubernetes uses `on:` etc.; allow common boolean-ish keys.
+    allowed-values: ["true", "false"]
+    check-keys: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

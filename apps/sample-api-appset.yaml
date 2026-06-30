@@ -1,0 +1,76 @@
+---
+# ApplicationSet: generates one Argo CD Application per environment from the matching
+# overlay. Adding an environment is a one-line list entry, not a copied Application.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sample-api
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: aircloud-platform
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+            namespace: sample-api-dev
+            autoSync: "true"
+            selfHeal: "true"
+          - env: staging
+            namespace: sample-api-staging
+            autoSync: "true"
+            selfHeal: "true"
+          - env: prod
+            namespace: sample-api-prod
+            # Prod auto-syncs but with self-heal so manual drift is reverted; promotion is
+            # via PR that changes the prod overlay digest (see docs/PROMOTION.md).
+            autoSync: "true"
+            selfHeal: "true"
+  template:
+    metadata:
+      name: "sample-api-{{.env}}"
+      labels:
+        app.kubernetes.io/name: sample-api
+        aircloud.com.pl/environment: "{{.env}}"
+      annotations:
+        notifications.argoproj.io/subscribe.on-sync-failed.slack: platform-alerts
+    spec:
+      project: platform
+      source:
+        repoURL: https://github.com/aircloud/template-gitops-argocd.git
+        targetRevision: main
+        path: "overlays/{{.env}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{.namespace}}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false
+        syncOptions:
+          - CreateNamespace=true
+          - ApplyOutOfSyncOnly=true
+          - ServerSideApply=true
+          - PruneLast=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+      # Ignore HPA-managed replica counts so Argo doesn't fight the autoscaler.
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          jsonPointers:
+            - /spec/replicas
+  templatePatch: |
+    {{- if eq .env "prod" }}
+    spec:
+      info:
+        - name: runbook
+          value: https://github.com/aircloud/template-gitops-argocd/blob/main/docs/runbooks/sync-failure.md
+    {{- end }}

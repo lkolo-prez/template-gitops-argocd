@@ -1,0 +1,49 @@
+name: Feature request
+description: Propose a new capability, environment, policy, or workflow change.
+title: "feat: <short summary>"
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Propose a change to the GitOps configuration or tooling.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What problem does this solve? Who benefits?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the manifests/policies/workflows you would add or change.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - bootstrap / Argo CD
+        - apps / ApplicationSet
+        - base / overlays
+        - progressive-delivery
+        - policy (Kyverno / NetworkPolicy)
+        - secrets (External Secrets)
+        - observability
+        - CI / supply chain
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints respected
+      options:
+        - label: Keeps images digest-pinned and workloads hardened.
+        - label: Does not introduce plaintext secrets or floating Action tags.

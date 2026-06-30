@@ -1,0 +1,28 @@
+# CODEOWNERS — required reviewers per area.
+# Replace these teams with real GitHub teams in your org.
+# Order matters: the last matching pattern wins.
+
+# Default owners for everything.
+*                       @aircloud/platform-team
+
+# CI / supply-chain config is owned by the platform + security teams.
+/.github/               @aircloud/platform-team @aircloud/security-team
+/.github/workflows/     @aircloud/platform-team @aircloud/security-team
+
+# Cluster-wide / dangerous areas require security review.
+/bootstrap/             @aircloud/platform-team @aircloud/security-team
+/policy/                @aircloud/security-team
+/secrets/               @aircloud/security-team
+/policy/network/        @aircloud/security-team
+
+# Production overlay is the most sensitive app config.
+/overlays/prod/         @aircloud/platform-team @aircloud/sre-team
+
+# Observability owned by SRE.
+/observability/         @aircloud/sre-team
+
+# AI assistant + governance docs.
+/CLAUDE.md              @aircloud/platform-team
+/AGENTS.md              @aircloud/platform-team
+/.github/copilot-instructions.md @aircloud/platform-team
+/docs/                  @aircloud/platform-team
