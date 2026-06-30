@@ -326,7 +326,7 @@ jobs:
           retention-days: 7
 
       - name: Comment diff on PR
-        uses: marocchino/sticky-pull-request-comment@d2ad0de260ae8b0235ce059e63f2949ba9e05943 # v2.9.3
+        uses: marocchino/sticky-pull-request-comment@0ea0beb66eb9baf113663a64ec522f60e49231c0 # v3.0.4
         with:
           header: rendered-manifest-diff
           path: render-diff.md
