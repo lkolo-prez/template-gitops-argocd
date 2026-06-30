@@ -113,7 +113,7 @@ jobs:
           echo "rendered manifests:" && ls -l dist
 
       - name: Upload rendered manifests
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: rendered-manifests
           path: dist/*.rendered.yaml
@@ -318,7 +318,7 @@ jobs:
           cat render-diff.md
 
       - name: Upload diff artifact
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: render-diff
           path: render-diff.md
