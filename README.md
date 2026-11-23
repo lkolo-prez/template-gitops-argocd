@@ -1,8 +1,13 @@
+<p align="center">
+  <a href="https://aircloud.com.pl"><img src=".github/assets/banner.png" alt="AIRCLOUD: DevOps, cloud and AI engineering" width="100%"></a>
+</p>
+
 # template-gitops-argocd
 
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/aircloud/template-gitops-argocd/badge)](https://securityscorecards.dev/viewer/?uri=github.com/aircloud/template-gitops-argocd)
-[![Validate](https://github.com/aircloud/template-gitops-argocd/actions/workflows/validate.yml/badge.svg)](https://github.com/aircloud/template-gitops-argocd/actions/workflows/validate.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
+**GitOps source of truth for AKS: Argo CD app-of-apps, Kustomize overlays, Argo Rollouts and Kyverno policy gates.**
+
+[![Validate](https://github.com/lkolo-prez/template-gitops-argocd/actions/workflows/validate.yml/badge.svg)](https://github.com/lkolo-prez/template-gitops-argocd/actions/workflows/validate.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
 > **GitOps source of truth** for Kubernetes (Azure AKS) using **Argo CD** with an
 > app-of-apps pattern, **Kustomize** overlays, **Argo Rollouts** progressive delivery,
@@ -23,7 +28,7 @@ This is a **template repository**. The example organization, registry, and namin
 | Key Vault | `aircloud-kv` | your Azure Key Vault |
 
 A global find/replace of `aircloud` and `example.com` is the fastest way to adopt this
-template. See [`docs/ADOPTING.md`](docs/ADOPTING.md).
+template.
 
 ---
 
@@ -50,7 +55,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full sync flow.
 
 ---
 
-## Repository layout
+## What's inside
 
 ```
 .
@@ -73,7 +78,13 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full sync flow.
 
 ---
 
-## Quick start
+## Usage
+
+Create a new repository from this template (or use **Use this template** on GitHub):
+
+```bash
+gh repo create <your-org>/<name> --template lkolo-prez/template-gitops-argocd --private --clone
+```
 
 > Prerequisites: a running AKS cluster, `kubectl` context pointing at it, and
 > [Argo CD](https://argo-cd.readthedocs.io/) admin access. Install the local tooling with
@@ -123,8 +134,7 @@ See the [`Makefile`](Makefile) for all targets: `setup lint format test build ru
 
 ## Security
 
-Supply-chain and platform controls are summarized in [`SECURITY.md`](SECURITY.md) and
-[`docs/SUPPLY-CHAIN.md`](docs/SUPPLY-CHAIN.md). Report vulnerabilities privately — see
+Supply-chain and platform controls are summarized in [`SECURITY.md`](SECURITY.md). Report vulnerabilities privately — see
 [`SECURITY.md`](SECURITY.md).
 
 ## Contributing
@@ -136,3 +146,22 @@ protection via a **GitHub Ruleset** (see [`docs/BRANCH-PROTECTION.md`](docs/BRAN
 ## License
 
 Apache-2.0 — see [`LICENSE`](LICENSE).
+
+---
+
+## Part of the AIRCLOUD golden path
+
+| Repository | What it is |
+| --- | --- |
+| [00-engineering-standards](https://github.com/lkolo-prez/00-engineering-standards) | Golden paths, security baseline, AI-assistant policy (handbook) |
+| [template-terraform-azure](https://github.com/lkolo-prez/template-terraform-azure) | Terraform on Azure: private AKS, Key Vault, ACR, OIDC, policy-as-code |
+| **template-gitops-argocd** (this repo) | Argo CD, Kustomize, Argo Rollouts, Kyverno, External Secrets |
+| [template-backend-python](https://github.com/lkolo-prez/template-backend-python) | FastAPI, Python 3.12, uv, ruff, pytest |
+| [template-backend-go](https://github.com/lkolo-prez/template-backend-go) | Go 1.23, chi, slog, OpenTelemetry, golangci-lint |
+| [template-backend-typescript](https://github.com/lkolo-prez/template-backend-typescript) | Node 22, TypeScript, Fastify 5, Zod, Vitest, pnpm |
+| [template-frontend-nextjs](https://github.com/lkolo-prez/template-frontend-nextjs) | Next.js 15, React 19, Tailwind v4, Playwright, Lighthouse CI |
+| [.github](https://github.com/lkolo-prez/.github) | Reusable CI/CD workflows and community-health defaults |
+
+Terraform modules for Azure: [AIRCLOUD-PL](https://github.com/AIRCLOUD-PL).
+
+Built and maintained by [AIRCLOUD](https://aircloud.com.pl): DevOps, cloud and AI engineering. Need help adopting the golden path? See [aircloud.com.pl/consulting](https://aircloud.com.pl/consulting).
