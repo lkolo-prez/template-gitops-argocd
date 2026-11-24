@@ -34,7 +34,11 @@ env:
   # Tool versions are kept in sync with scripts/install-tools.sh (Renovate bumps both).
   KUSTOMIZE_VERSION: "5.4.3"
   KUBECONFORM_VERSION: "0.6.7"
-  KYVERNO_VERSION: "1.12.5"
+  # Last release line that still executes legacy kyverno.io/v1 ClusterPolicy
+  # (v1.20 dropped it; migrate policy/kyverno to policies.kyverno.io before bumping).
+  KYVERNO_VERSION: "1.19.2"
+  # sha256 of kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz from the release checksums.txt.
+  KYVERNO_SHA256: "357eaf1df8bc24ddd5a73979fadeaae6a032e8710f11af264229756e4956bf4a"
   CONFTEST_VERSION: "0.56.0"
   # Kubernetes API version used for schema validation.
   K8S_VERSION: "1.30.0"
@@ -191,9 +195,11 @@ jobs:
       - name: Install kyverno CLI
         run: |
           set -euo pipefail
-          curl -fsSL \
-            "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/kyverno-cli_v${KYVERNO_VERSION}_linux_amd64.tar.gz" \
-            | tar -xz -C /usr/local/bin kyverno
+          file="kyverno-cli_v${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          curl -fsSLo "${RUNNER_TEMP}/${file}" \
+            "https://github.com/kyverno/kyverno/releases/download/v${KYVERNO_VERSION}/${file}"
+          echo "${KYVERNO_SHA256}  ${RUNNER_TEMP}/${file}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${file}" -C /usr/local/bin kyverno
           kyverno version
 
       - name: Lint and test Kyverno policies

@@ -30,6 +30,14 @@ spec:
         message: "Every container must define both livenessProbe and readinessProbe."
         foreach:
           - list: "request.object.spec.containers"
-            pattern:
-              livenessProbe: "?*"
-              readinessProbe: "?*"
+            # A "?*" pattern does not match object-valued fields (the probe is a map), so
+            # it rejected compliant Pods. Deny when either probe is missing instead.
+            deny:
+              conditions:
+                any:
+                  - key: "{{ element.livenessProbe || '' }}"
+                    operator: Equals
+                    value: ""
+                  - key: "{{ element.readinessProbe || '' }}"
+                    operator: Equals
+                    value: ""
