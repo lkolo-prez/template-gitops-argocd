@@ -8,8 +8,7 @@ Report privately through GitHub's [private vulnerability reporting](https://docs
 
 > Repository → **Security** tab → **Report a vulnerability**
 
-Alternatively, email **security@aircloud.com.pl** (PGP key published at the address in our
-`security.txt`). Machine-readable contact details:
+Alternatively, email **office@aircloud.com.pl**. Machine-readable contact details:
 [`https://aircloud.com.pl/.well-known/security.txt`](https://aircloud.com.pl/.well-known/security.txt).
 
 Please include: affected paths/manifests, impact, reproduction steps, and any suggested
